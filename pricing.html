@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pricing - 9jaChef</title>
+  
+  <script src="https://js.paystack.co/v1/inline.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+
+  <style>
+    :root { --green: #1A3D2B; --orange: #E85D04; --cream: #F5F0E8; --ink: #22201B; --mut: #6B6155; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--cream); color: var(--ink); }
+    
+    /* Navbar (Same as index) */
+    nav { display: flex; justify-content: space-between; align-items: center; padding: 20px 5%; background: white; box-shadow: 0 2px 20px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100; }
+    .logo { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 900; color: var(--green); text-decoration: none; }
+    .nav-links a { margin-left: 25px; text-decoration: none; color: var(--mut); font-weight: 600; transition: 0.3s; }
+    .nav-links a:hover { color: var(--orange); }
+
+    .header { text-align: center; padding: 60px 20px 40px; }
+    .header h1 { color: var(--green); font-size: 3rem; margin-bottom: 10px; font-weight: 900; }
+    .header p { color: var(--mut); font-size: 1.1rem; }
+    
+    .user-banner { background: var(--green); color: white; padding: 15px; border-radius: 12px; max-width: 600px; margin: 0 auto 40px; text-align: center; display: none; font-size: 14px; }
+    .user-banner a { color: var(--cream); font-weight: bold; margin-left: 10px; }
+
+    .plans { display: flex; gap: 30px; justify-content: center; flex-wrap: wrap; max-width: 900px; margin: 0 auto; padding: 0 20px 100px; }
+    .card { background: white; border-radius: 24px; padding: 40px 30px; width: 100%; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); border: 2px solid #eee; position: relative; }
+    .card.plus { border-color: var(--green); }
+    .card.premium { border-color: var(--orange); }
+    .card h2 { margin-top: 0; font-size: 28px; font-weight: 900; }
+    .card.plus h2 { color: var(--green); }
+    .card.premium h2 { color: var(--orange); }
+    .card > p { color: var(--mut); margin-bottom: 30px; font-size: 15px; }
+    
+    .breakdown { margin: 30px 0; font-size: 15px; color: var(--mut); line-height: 2.2; border-top: 1px solid #eee; padding-top: 25px; }
+    .breakdown span { float: right; font-weight: 700; color: var(--ink); }
+    .total { border-top: 2px solid #eee; padding-top: 25px; margin-top: 25px; font-size: 22px; font-weight: 900; color: var(--ink); }
+    
+    button { width: 100%; padding: 18px; border: none; border-radius: 14px; font-size: 16px; font-weight: 800; color: white; cursor: pointer; transition: 0.2s; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-plus { background: var(--green); }
+    .btn-plus:hover { background: #10291c; }
+    .btn-premium { background: var(--orange); }
+    .btn-premium:hover { background: #c94e00; }
+    
+    .badge { position: absolute; top: -15px; right: 30px; background: var(--orange); color: white; padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: 900; letter-spacing: 1px; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a href="index.html" class="logo">
+      <span style="font-size: 30px;">🍲</span> 9jaChef
+    </a>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="pricing.html">Pricing</a>
+      <a href="login.html">Log In</a>
+    </div>
+  </nav>
+
+  <div class="header">
+    <h1>Upgrade 9jaChef</h1>
+    <p>Get a discount by subscribing directly on our website.</p>
+  </div>
+
+  <div id="user-banner" class="user-banner">
+    Logged in as <strong id="user-email"></strong> <a href="#" id="logout-btn">Logout</a>
+  </div>
+
+  <div id="plan-status" style="display:none;max-width:760px;margin:0 auto 20px;padding:16px 20px;border-radius:14px;background:#fff;border:2px solid #E85D04;color:#22201B;font-size:15px;line-height:1.5;text-align:center"></div>
+
+  <div class="plans">
+    <!-- PLUS PLAN (Defaults to NGN, updates to USD if IP detects overseas) -->
+    <div class="card plus">
+      <h2>Plus</h2>
+      <p>For regular households</p>
+      
+      <div class="breakdown">
+        <div>Base Price <span id="plus-base">₦1,200</span></div>
+        <div id="plus-vat-row">VAT (7.5%) <span id="plus-vat">₦90</span></div>
+        <div>Processing Fee <span id="plus-fee">₦119</span></div>
+        <div class="total">Total <span id="plus-total">₦1,409</span></div>
+      </div>
+
+      <button class="btn-plus" onclick="handleCheckout('plus')" id="btn-plus">Subscribe to Plus</button>
+    </div>
+
+    <!-- PREMIUM PLAN -->
+    <div class="card premium">
+      <div class="badge">BEST VALUE</div>
+      <h2>Premium</h2>
+      <p>Full experience + Batch Prep</p>
+      
+      <div class="breakdown">
+        <div>Base Price <span id="premium-base">₦2,400</span></div>
+        <div id="premium-vat-row">VAT (7.5%) <span id="premium-vat">₦180</span></div>
+        <div>Processing Fee <span id="premium-fee">₦139</span></div>
+        <div class="total">Total <span id="premium-total">₦2,719</span></div>
+      </div>
+
+      <button class="btn-premium" onclick="handleCheckout('premium')" id="btn-premium">Subscribe to Premium</button>
+    </div>
+  </div>
+
+  <script>
+    const supabase = window.supabase.createClient(window.APP_CONFIG.SUPABASE_URL, window.APP_CONFIG.SUPABASE_ANON_KEY);
+    let currentUser = null;
+    let isInternational = false; 
+    let blocked = { plus: false, premium: false };   // plans the user must not buy again
+
+    function fmtDate(d) { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); }
+
+    function lock(planId, label) {
+      blocked[planId] = true;
+      const b = document.getElementById(`btn-${planId}`);
+      b.disabled = true; b.innerText = label; b.style.opacity = '0.6'; b.style.cursor = 'not-allowed';
+    }
+
+    async function checkSubscription() {
+      if (!currentUser) return;
+      const { data: p } = await supabase.from('profiles')
+        .select('subscription_plan, subscription_expires_at, subscription_code, is_on_trial')
+        .eq('id', currentUser.id).single();
+      if (!p) return;
+      const plan = p.subscription_plan || 'free';
+      const expires = p.subscription_expires_at ? new Date(p.subscription_expires_at) : null;
+      const active = (plan === 'plus' || plan === 'premium') && !p.is_on_trial && (!expires || expires > new Date());
+      if (!active) return;                               // free, trial or expired users can pay as normal
+
+      const name = plan.charAt(0).toUpperCase() + plan.slice(1);
+      const until = expires ? ` until <strong>${fmtDate(expires)}</strong>` : '';
+      const box = document.getElementById('plan-status');
+      box.style.display = 'block';
+
+      if (p.subscription_code === 'GPLAY') {             // paid through Google Play: do not charge again here
+        box.innerHTML = `✅ You are already on <strong>${name}</strong>${until} through Google Play. To change or cancel it, open Google Play, then Subscriptions. To avoid paying twice, upgrades for Google Play subscribers are done in the app.`;
+        lock('plus', plan === 'plus' ? 'Your current plan' : 'Not available');
+        lock('premium', plan === 'premium' ? 'Your current plan' : 'Upgrade in the app');
+        return;
+      }
+      if (plan === 'premium') {
+        box.innerHTML = `✅ You are already on <strong>Premium</strong>${until}. You do not need to pay again.`;
+        lock('plus', 'Included in Premium');
+        lock('premium', 'Your current plan');
+      } else {
+        box.innerHTML = `✅ You are already on <strong>Plus</strong>${until}. You do not need to pay again. You can upgrade to Premium below.`;
+        lock('plus', 'Your current plan');
+        document.getElementById('btn-premium').innerText = 'Upgrade to Premium';
+      }
+    }
+
+    async function initPricing() {
+      try {
+        const res = await fetch('https://ipapi.co/json/');
+        const location = await res.json();
+        if (location.country_code !== 'NG') {
+          isInternational = true;
+          document.getElementById('plus-vat-row').style.display = 'none';
+          document.getElementById('premium-vat-row').style.display = 'none';
+          calculateTotals();
+        }
+      } catch (err) {
+        console.log("IP check failed, keeping NGN defaults.");
+      }
+    }
+
+    function calculateTotals() {
+      ['plus', 'premium'].forEach(plan => {
+        let base, vat = 0, fee, total, symbol;
+        if (isInternational) {
+          base = window.APP_CONFIG.PRICES_USD[plan];
+          fee = (base) * 0.039;
+          total = (base + fee).toFixed(2);
+          symbol = '$';
+          document.getElementById(`${plan}-base`).innerText = `${symbol}${base.toFixed(2)}`;
+          document.getElementById(`${plan}-fee`).innerText = `${symbol}${fee.toFixed(2)}`;
+          document.getElementById(`${plan}-total`).innerText = `${symbol}${total}`;
+        } else {
+          base = window.APP_CONFIG.PRICES_NGN[plan];
+          vat = base * 0.075; 
+          fee = (base + vat) * 0.015 + 100; 
+          total = Math.round(base + vat + fee);
+          symbol = '₦';
+          document.getElementById(`${plan}-base`).innerText = `${symbol}${base.toLocaleString()}`;
+          document.getElementById(`${plan}-vat`).innerText = `${symbol}${Math.round(vat).toLocaleString()}`;
+          document.getElementById(`${plan}-fee`).innerText = `${symbol}${Math.round(fee).toLocaleString()}`;
+          document.getElementById(`${plan}-total`).innerText = `${symbol}${total.toLocaleString()}`;
+        }
+      });
+    }
+
+    async function checkAuth() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session && session.user) {
+        currentUser = session.user;
+        document.getElementById('user-banner').style.display = 'block';
+        document.getElementById('user-email').innerText = currentUser.email;
+      }
+    }
+
+    document.getElementById('logout-btn').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await supabase.auth.signOut();
+      window.location.reload();
+    });
+
+    function handleCheckout(planId) {
+      if (!currentUser) {
+        alert("Please log in to subscribe.");
+        window.location.href = 'login.html';
+        return;
+      }
+      if (blocked[planId]) { alert("You already have this plan. You do not need to pay again."); return; }
+      const btn = document.getElementById(`btn-${planId}`);
+      btn.innerText = "Processing...";
+      btn.disabled = true;
+
+      let paystackAmount, currency;
+      if (isInternational) {
+        const base = window.APP_CONFIG.PRICES_USD[planId];
+        paystackAmount = Math.round((base + (base * 0.039)) * 100); 
+        currency = 'USD';
+      } else {
+        const base = window.APP_CONFIG.PRICES_NGN[planId];
+        const vat = base * 0.075;
+        const fee = (base + vat) * 0.015 + 100;
+        paystackAmount = Math.round(base + vat + fee) * 100; 
+        currency = 'NGN';
+      }
+
+      const handler = PaystackPop.setup({
+        key: window.APP_CONFIG.PAYSTACK_PUBLIC_KEY,
+        email: currentUser.email,
+        amount: paystackAmount,
+        currency: currency,
+        metadata: { custom_fields: [{ display_name: "Plan", variable_name: "plan_id", value: planId }] },
+        callback: function(response) { verifyPayment(response.reference, planId); },
+        onClose: function() {
+          btn.innerText = (planId === 'premium' && document.getElementById('plan-status').style.display === 'block' ? 'Upgrade to ' : 'Subscribe to ') + planId.charAt(0).toUpperCase() + planId.slice(1);
+          btn.disabled = false;
+        }
+      });
+      handler.openIframe();
+    }
+
+    async function verifyPayment(reference, planId) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const res = await fetch(`${window.APP_CONFIG.SUPABASE_URL}/functions/v1/verify-payment`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
+          body: JSON.stringify({ reference, plan_id: planId })
+        });
+        const result = await res.json();
+        if (result.success) {
+          alert("🎉 Payment successful! Open the app to see your new features.");
+          window.location.reload(); 
+        } else { alert("Verification failed. Contact support."); }
+      } catch (err) { alert("Error verifying payment."); }
+    }
+
+    window.onload = async () => { initPricing(); await checkAuth(); await checkSubscription(); };
+  </script>
+</body>
+</html>
