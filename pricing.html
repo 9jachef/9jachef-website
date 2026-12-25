@@ -66,6 +66,7 @@
   <div class="header">
     <h1>Upgrade 9jaChef</h1>
     <p>Get a discount by subscribing directly on our website.</p>
+    <p style="font-size:14px;opacity:.85">One payment gives 30 days of access. It does not renew automatically, and we will remind you before it ends.</p>
   </div>
 
   <div id="user-banner" class="user-banner">
@@ -108,7 +109,8 @@
   </div>
 
   <script>
-    const supabase = window.supabase.createClient(window.APP_CONFIG.SUPABASE_URL, window.APP_CONFIG.SUPABASE_ANON_KEY);
+    // Named "sb" because the Supabase library already uses the global name "supabase"
+    const sb = window.supabase.createClient(window.APP_CONFIG.SUPABASE_URL, window.APP_CONFIG.SUPABASE_ANON_KEY);
     let currentUser = null;
     let isInternational = false; 
     let blocked = { plus: false, premium: false };   // plans the user must not buy again
@@ -123,7 +125,7 @@
 
     async function checkSubscription() {
       if (!currentUser) return;
-      const { data: p } = await supabase.from('profiles')
+      const { data: p } = await sb.from('profiles')
         .select('subscription_plan, subscription_expires_at, subscription_code, is_on_trial')
         .eq('id', currentUser.id).single();
       if (!p) return;
@@ -133,24 +135,31 @@
       if (!active) return;                               // free, trial or expired users can pay as normal
 
       const name = plan.charAt(0).toUpperCase() + plan.slice(1);
-      const until = expires ? ` until <strong>${fmtDate(expires)}</strong>` : '';
+      const daysLeft = expires ? Math.max(1, Math.ceil((expires - new Date()) / 864e5)) : null;
+      const left = daysLeft === null ? '' : ` <strong>${daysLeft} day${daysLeft === 1 ? '' : 's'} left</strong> (until ${fmtDate(expires)}).`;
       const box = document.getElementById('plan-status');
       box.style.display = 'block';
 
       if (p.subscription_code === 'GPLAY') {             // paid through Google Play: do not charge again here
-        box.innerHTML = `✅ You are already on <strong>${name}</strong>${until} through Google Play. To change or cancel it, open Google Play, then Subscriptions. To avoid paying twice, upgrades for Google Play subscribers are done in the app.`;
+        box.innerHTML = `✅ You are on <strong>${name}</strong> through Google Play.${left} To change or cancel it, open Google Play, then Subscriptions. To avoid paying twice, upgrades for Google Play subscribers are done in the app.`;
         lock('plus', plan === 'plus' ? 'Your current plan' : 'Not available');
         lock('premium', plan === 'premium' ? 'Your current plan' : 'Upgrade in the app');
         return;
       }
+      const canRenew = daysLeft !== null && daysLeft <= 7;   // renewing early adds 30 days on top of what is left
+      const renewNote = canRenew
+        ? ' Your plan ends soon. You can renew below and the 30 days will be added after your current end date.'
+        : ' You can renew when 7 days or fewer are left.';
       if (plan === 'premium') {
-        box.innerHTML = `✅ You are already on <strong>Premium</strong>${until}. You do not need to pay again.`;
+        box.innerHTML = `✅ You are on <strong>Premium</strong>.${left}${renewNote}`;
         lock('plus', 'Included in Premium');
-        lock('premium', 'Your current plan');
+        if (canRenew) document.getElementById('btn-premium').innerText = 'Renew Premium';
+        else lock('premium', 'Your current plan');
       } else {
-        box.innerHTML = `✅ You are already on <strong>Plus</strong>${until}. You do not need to pay again. You can upgrade to Premium below.`;
-        lock('plus', 'Your current plan');
+        box.innerHTML = `✅ You are on <strong>Plus</strong>.${left}${renewNote} You can also upgrade to Premium. Upgrading starts 30 days of Premium from today, and the days left on Plus are not carried over.`;
         document.getElementById('btn-premium').innerText = 'Upgrade to Premium';
+        if (canRenew) document.getElementById('btn-plus').innerText = 'Renew Plus';
+        else lock('plus', 'Your current plan');
       }
     }
 
@@ -195,7 +204,7 @@
     }
 
     async function checkAuth() {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await sb.auth.getSession();
       if (session && session.user) {
         currentUser = session.user;
         document.getElementById('user-banner').style.display = 'block';
@@ -205,7 +214,7 @@
 
     document.getElementById('logout-btn').addEventListener('click', async (e) => {
       e.preventDefault();
-      await supabase.auth.signOut();
+      await sb.auth.signOut();
       window.location.reload();
     });
 
@@ -217,6 +226,7 @@
       }
       if (blocked[planId]) { alert("You already have this plan. You do not need to pay again."); return; }
       const btn = document.getElementById(`btn-${planId}`);
+      btn.dataset.label = btn.innerText;
       btn.innerText = "Processing...";
       btn.disabled = true;
 
@@ -241,7 +251,7 @@
         metadata: { custom_fields: [{ display_name: "Plan", variable_name: "plan_id", value: planId }] },
         callback: function(response) { verifyPayment(response.reference, planId); },
         onClose: function() {
-          btn.innerText = (planId === 'premium' && document.getElementById('plan-status').style.display === 'block' ? 'Upgrade to ' : 'Subscribe to ') + planId.charAt(0).toUpperCase() + planId.slice(1);
+          btn.innerText = btn.dataset.label || ('Subscribe to ' + planId.charAt(0).toUpperCase() + planId.slice(1));
           btn.disabled = false;
         }
       });
@@ -250,7 +260,7 @@
 
     async function verifyPayment(reference, planId) {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await sb.auth.getSession();
         const res = await fetch(`${window.APP_CONFIG.SUPABASE_URL}/functions/v1/verify-payment`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` },
